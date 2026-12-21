@@ -17,13 +17,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p moonshine-tycoon/art moonshine-tycoon/preview/art
+          shopt -s nullglob
+          for f in _art_b64/*.tar.gz.b64; do
+            base64 -d "$f" | tar -xz -C moonshine-tycoon/preview/art
+          done
           for f in _art_b64/*.b64; do
+            case "$f" in
+              *.tar.gz.b64) continue ;;
+            esac
             n="$(basename "$f" .b64)"
             base64 -d "$f" > "moonshine-tycoon/art/$n"
             cp "moonshine-tycoon/art/$n" "moonshine-tycoon/preview/art/$n"
           done
           touch .nojekyll
-          ls -la moonshine-tycoon/art moonshine-tycoon/preview/art
+          ls -la moonshine-tycoon/preview/art
       - name: Commit decoded art if changed
         run: |
           set -euo pipefail
@@ -33,6 +40,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes"
           else
-            git commit -m "Decode art assets for Moonshine Tycoon (Working + Preview)"
+            git commit -m "Decode v4 art assets for Moonshine Tycoon Preview"
             git push origin HEAD:main
           fi
