@@ -1,0 +1,69 @@
+name: Unpack preview builds
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '_preview_chunks/DEPLOY_READY'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unpack-previews
+  cancel-in-progress: false
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Unpack preview builds
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          if [ ! -f _preview_chunks/DEPLOY_READY ]; then
+            echo "No DEPLOY_READY marker; nothing to do"
+            exit 0
+          fi
+          m=( _preview_chunks/moonshine.tar.gz.b64.part-* )
+          if [ ${#m[@]} -gt 0 ]; then
+            rm -rf /tmp/moon && mkdir -p /tmp/moon
+            cat "${m[@]}" | base64 -d | tar -xzf - -C /tmp/moon
+            test -f /tmp/moon/index.html && test -f /tmp/moon/index.wasm
+            rm -rf moonshine-tycoon/preview
+            mkdir -p moonshine-tycoon/preview
+            cp -a /tmp/moon/. moonshine-tycoon/preview/
+            ls -la moonshine-tycoon/preview
+          fi
+          s=( _preview_chunks/swat2.tar.gz.b64.part-* )
+          if [ ${#s[@]} -gt 0 ]; then
+            rm -rf /tmp/swat && mkdir -p /tmp/swat
+            cat "${s[@]}" | base64 -d | tar -xzf - -C /tmp/swat
+            test -f /tmp/swat/index.html && test -f /tmp/swat/Build/web-export.loader.js
+            rm -rf swat-2/preview
+            mkdir -p swat-2/preview
+            cp -a /tmp/swat/. swat-2/preview/
+            ls -laR swat-2/preview
+          fi
+          rm -rf _preview_chunks
+          touch .nojekyll
+      - name: Commit unpacked previews
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A moonshine-tycoon/preview swat-2/preview _preview_chunks .nojekyll
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Unpack Moonshine Tycoon and SWAT 2 preview builds"
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push origin HEAD:main && break
+              sleep 5
+            done
+          fi
