@@ -16,10 +16,20 @@ jobs:
       - name: Decode base64 art into moonshine-tycoon art folders
         run: |
           set -euo pipefail
-          mkdir -p moonshine-tycoon/art moonshine-tycoon/preview/art
+          mkdir -p moonshine-tycoon/art
+          # The Godot 4 preview build lives in moonshine-tycoon/preview and must not get the old HTML preview art copied back in.
+          PREVIEW_ART=1
+          if [ -f moonshine-tycoon/preview/index.wasm ] || [ -f moonshine-tycoon/preview/index.pck ]; then
+            PREVIEW_ART=0
+            echo "Godot preview detected; skipping moonshine-tycoon/preview/art"
+          else
+            mkdir -p moonshine-tycoon/preview/art
+          fi
           shopt -s nullglob
           for f in _art_b64/*.tar.gz.b64; do
-            base64 -d "$f" | tar -xz -C moonshine-tycoon/preview/art
+            if [ "$PREVIEW_ART" = 1 ]; then
+              base64 -d "$f" | tar -xz -C moonshine-tycoon/preview/art
+            fi
           done
           for f in _art_b64/*.b64; do
             case "$f" in
@@ -27,19 +37,22 @@ jobs:
             esac
             n="$(basename "$f" .b64)"
             base64 -d "$f" > "moonshine-tycoon/art/$n"
-            cp "moonshine-tycoon/art/$n" "moonshine-tycoon/preview/art/$n"
+            if [ "$PREVIEW_ART" = 1 ]; then
+              cp "moonshine-tycoon/art/$n" "moonshine-tycoon/preview/art/$n"
+            fi
           done
           touch .nojekyll
-          ls -la moonshine-tycoon/preview/art
+          ls -la moonshine-tycoon/preview || true
       - name: Commit decoded art if changed
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add moonshine-tycoon/art moonshine-tycoon/preview/art .nojekyll
+          git add moonshine-tycoon/art moonshine-tycoon/preview/art .nojekyll || true
           if git diff --cached --quiet; then
             echo "No changes"
           else
             git commit -m "Decode v4 art assets for Moonshine Tycoon Preview"
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
