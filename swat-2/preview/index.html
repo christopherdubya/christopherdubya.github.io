@@ -10,7 +10,7 @@
   <body>
     <div id="unity-container" class="unity-desktop">
       <div id="unity-fullscreen-container">
-        <canvas id="unity-canvas" width="960" height="600" tabindex="-1"></canvas>
+        <canvas id="unity-canvas" oncontextmenu="event.preventDefault();" width="960" height="600" tabindex="-1"></canvas>
         <div id="unity-loading-container">
           <div id="unity-loading-bar">
             <div id="unity-logo"></div>
@@ -146,5 +146,5 @@
       document.body.appendChild(script);
 
     </script>
-  </body>
+  <script>document.addEventListener('contextmenu', function(e){ e.preventDefault(); });</script></body>
 </html>
